@@ -3,6 +3,7 @@
 CSCI 2470 final project. Gordon Jin, Tanush Garg, Alexander Kaneko.
 
 **Code:** https://github.com/tetuji486597/diffusion-policy
+**Write-up:** [`docs/final_report.pdf`](docs/final_report.pdf) · **Slides:** [`docs/final_presentation.pptx`](docs/final_presentation.pptx)
 
 Two identical cups sit on a table and an SO-101 robot arm reaches for one of them. Either cup is correct. We recorded human demonstrations that go to the left or right cup in known proportions, trained ACT and Diffusion Policy on 50/50, 80/20 and 95/5 (left/right) training sets, and ran each trained policy on the real arm to see whether it reproduces its training ratio. None did.
 
@@ -10,6 +11,7 @@ Two identical cups sit on a table and an SO-101 robot arm reaches for one of the
 
 | Folder | What's in it |
 |---|---|
+| `docs/` | Final report (PDF) and presentation slides |
 | `splits/` | Recording schedule, demo labels and the training splits |
 | `training/` | Oscar and Kaggle training scripts, the exact config of each of the six trained models, offline model checks |
 | `evaluation/` | Scripts that ran the robot tests and checked each block |
