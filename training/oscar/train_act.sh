@@ -5,7 +5,8 @@
 #SBATCH -J act_cups
 #SBATCH -p gpu
 #SBATCH --gres=gpu:1
-#SBATCH -c 8
+#SBATCH --constraint=geforce3090|a5000|a5500
+#SBATCH -c 6
 #SBATCH --mem=32G
 #SBATCH -t 24:00:00
 #SBATCH --array=0-2
@@ -33,6 +34,6 @@ python -m lerobot.scripts.train \
     --job_name=act_$SPLIT \
     --steps=100000 \
     --batch_size=8 \
-    --num_workers=8 \
+    --num_workers=5 \
     --save_freq=20000 \
     --seed=1000

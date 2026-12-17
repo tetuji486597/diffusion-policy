@@ -49,10 +49,14 @@ Hardware: SO-101 follower and leader arms, an overhead camera and a wrist camera
 2. **Label and split:** `splits/build_splits.py` labels each demo by its largest base-joint swing (more than 15°), giving `labels.csv`. It then builds `splits_balanced.json`, three sets of 100 demos with left and right spread evenly across recording sessions.
    - `splits_v1_confounded.json` is our first version. It took demos in recording order, so the model could tell the side from the recording session.
    - We kept it to document the problem; the reported models were not trained on it.
-3. **Train:** `training/oscar/` (`setup_env.sh`, `train_act.sh`).
-   - `train_act.sh` is the original ACT job script, which pointed at the v1 splits and ran 100k steps.
-   - The final runs used `splits_balanced.json`, with ACT at 60k steps / batch 8 and Diffusion at 50k steps / batch 32, seed 1000.
-   - The exact settings of every reported model are in `training/model_configs/<model>/train_config.json` and `config.json`.
+3. **Train** on Oscar (Slurm GPU jobs, one array task per split). Run `setup_env.sh` once first.
+   - **Reported models:** `train_act_v2.sh` and `train_diffusion_v2.sh`, on `splits_balanced.json`.
+     - ACT: 60k steps, batch 8.
+     - Diffusion Policy: 50k steps, batch 32, crop 432x576.
+     - Both use seed 1000.
+     - Each model's exact settings are also saved in `training/model_configs/<model>/`.
+   - **First version:** `train_act.sh` and `train_diffusion.sh` trained on the confounded v1 splits (ACT 100k steps, Diffusion 80k). Kept for the record; not used for reported results.
+   - `smoke_test.sh` is a short GPU check of data loading, memory and speed.
    - `training/kaggle/kaggle_train.py` was a backup route that wasn't used for the final models.
 4. **Check models offline:** `training/check_models.py` checks files, splits, planning speed, reach, and whether the model can tell a demo's side from its opening frames. `training/preflight.py` checks the cameras and cup positions before a test session.
 5. **Run the robot tests:**
