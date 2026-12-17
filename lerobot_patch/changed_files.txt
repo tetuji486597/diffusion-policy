@@ -1,0 +1,11 @@
+ src/lerobot/calibrate.py                |   2 +
+ src/lerobot/cameras/utils.py            |   1 +
+ src/lerobot/configs/policies.py         |  51 ++++----
+ src/lerobot/datasets/lerobot_dataset.py |  11 +-
+ src/lerobot/motors/motors_bus.py        |  12 +-
+ src/lerobot/record.py                   | 208 ++++++++++++++++++++++++++++++--
+ src/lerobot/replay.py                   |   1 +
+ src/lerobot/robots/utils.py             |  11 +-
+ src/lerobot/teleoperate.py              |   2 +
+ src/lerobot/teleoperators/utils.py      |   4 +
+ 10 files changed, 259 insertions(+), 44 deletions(-)

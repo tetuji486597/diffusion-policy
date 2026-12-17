@@ -1,0 +1,634 @@
+diff --git a/src/lerobot/calibrate.py b/src/lerobot/calibrate.py
+index 0aa61a2f..6059822a 100644
+--- a/src/lerobot/calibrate.py
++++ b/src/lerobot/calibrate.py
+@@ -36,6 +36,7 @@ from lerobot.cameras.realsense.configuration_realsense import RealSenseCameraCon
+ from lerobot.robots import (  # noqa: F401
+     Robot,
+     RobotConfig,
++    bi_so101_follower,
+     hope_jr,
+     koch_follower,
+     lekiwi,
+@@ -46,6 +47,7 @@ from lerobot.robots import (  # noqa: F401
+ from lerobot.teleoperators import (  # noqa: F401
+     Teleoperator,
+     TeleoperatorConfig,
++    bi_so101_leader,
+     homunculus,
+     koch_leader,
+     make_teleoperator_from_config,
+diff --git a/src/lerobot/cameras/utils.py b/src/lerobot/cameras/utils.py
+index 1eb69840..145e40b2 100644
+--- a/src/lerobot/cameras/utils.py
++++ b/src/lerobot/cameras/utils.py
+@@ -60,6 +60,7 @@ def get_cv2_backend() -> int:
+     import cv2
+ 
+     if platform.system() == "Windows":
++        return cv2.CAP_DSHOW
+         return cv2.CAP_MSMF  # Use MSMF for Windows instead of AVFOUNDATION
+     # elif platform.system() == "Darwin":  # macOS
+     #     return cv2.CAP_AVFOUNDATION
+diff --git a/src/lerobot/configs/policies.py b/src/lerobot/configs/policies.py
+index f5fa727c..542bac35 100644
+--- a/src/lerobot/configs/policies.py
++++ b/src/lerobot/configs/policies.py
+@@ -12,14 +12,13 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ import abc
+-import builtins
+ import json
+ import logging
+ import os
+ import tempfile
+ from dataclasses import dataclass, field
+ from pathlib import Path
+-from typing import TypeVar
++from typing import Type, TypeVar
+ 
+ import draccus
+ from huggingface_hub import hf_hub_download
+@@ -27,12 +26,12 @@ from huggingface_hub.constants import CONFIG_NAME
+ from huggingface_hub.errors import HfHubHTTPError
+ 
+ from lerobot.configs.types import FeatureType, NormalizationMode, PolicyFeature
+-from lerobot.constants import ACTION, OBS_STATE
+ from lerobot.optim.optimizers import OptimizerConfig
+ from lerobot.optim.schedulers import LRSchedulerConfig
+ from lerobot.utils.hub import HubMixin
+ from lerobot.utils.utils import auto_select_torch_device, is_amp_available, is_torch_device_available
+ 
++# Generic variable that is either PreTrainedConfig or a subclass thereof
+ T = TypeVar("T", bound="PreTrainedConfig")
+ 
+ 
+@@ -63,6 +62,9 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
+     # automatic gradient scaling is used.
+     use_amp: bool = False
+ 
++    # added by Sachin-2007
++    gradient_accumulation_steps: int = 1
++
+     push_to_hub: bool = True
+     repo_id: str | None = None
+ 
+@@ -120,8 +122,8 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
+ 
+     @property
+     def robot_state_feature(self) -> PolicyFeature | None:
+-        for ft_name, ft in self.input_features.items():
+-            if ft.type is FeatureType.STATE and ft_name == OBS_STATE:
++        for _, ft in self.input_features.items():
++            if ft.type is FeatureType.STATE:
+                 return ft
+         return None
+ 
+@@ -138,8 +140,8 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
+ 
+     @property
+     def action_feature(self) -> PolicyFeature | None:
+-        for ft_name, ft in self.output_features.items():
+-            if ft.type is FeatureType.ACTION and ft_name == ACTION:
++        for _, ft in self.output_features.items():
++            if ft.type is FeatureType.ACTION:
+                 return ft
+         return None
+ 
+@@ -149,17 +151,17 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
+ 
+     @classmethod
+     def from_pretrained(
+-        cls: builtins.type[T],
+-        pretrained_name_or_path: str | Path,
+-        *,
+-        force_download: bool = False,
+-        resume_download: bool = None,
+-        proxies: dict | None = None,
+-        token: str | bool | None = None,
+-        cache_dir: str | Path | None = None,
+-        local_files_only: bool = False,
+-        revision: str | None = None,
+-        **policy_kwargs,
++            cls: Type[T],
++            pretrained_name_or_path: str | Path,
++            *,
++            force_download: bool = False,
++            resume_download: bool = None,
++            proxies: dict | None = None,
++            token: str | bool | None = None,
++            cache_dir: str | Path | None = None,
++            local_files_only: bool = False,
++            revision: str | None = None,
++            **policy_kwargs,
+     ) -> T:
+         model_id = str(pretrained_name_or_path)
+         config_file: str | None = None
+@@ -197,11 +199,16 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
+             config = json.load(f)
+ 
+         config.pop("type")
+-        with tempfile.NamedTemporaryFile("w+") as f:
++
++        # Create temporary file and ensure it's closed before draccus reads it (Windows fix)
++        with tempfile.NamedTemporaryFile("w+", delete=False) as f:
+             json.dump(config, f)
+-            config_file = f.name
+-            f.flush()
++            temp_config_file = f.name
+ 
++        try:
+             cli_overrides = policy_kwargs.pop("cli_overrides", [])
+             with draccus.config_type("json"):
+-                return draccus.parse(orig_config.__class__, config_file, args=cli_overrides)
++                return draccus.parse(orig_config.__class__, temp_config_file, args=cli_overrides)
++        finally:
++            # Clean up the temporary file
++            os.unlink(temp_config_file)
+\ No newline at end of file
+diff --git a/src/lerobot/datasets/lerobot_dataset.py b/src/lerobot/datasets/lerobot_dataset.py
+index a869cb92..9eca7734 100644
+--- a/src/lerobot/datasets/lerobot_dataset.py
++++ b/src/lerobot/datasets/lerobot_dataset.py
+@@ -644,8 +644,11 @@ class LeRobotDataset(torch.utils.data.Dataset):
+             return get_hf_features_from_features(self.features)
+ 
+     def _get_query_indices(self, idx: int, ep_idx: int) -> tuple[dict[str, list[int | bool]]]:
+-        ep_start = self.episode_data_index["from"][ep_idx]
+-        ep_end = self.episode_data_index["to"][ep_idx]
++        # episode_data_index only holds the selected episodes, in order, so look up the episode's
++        # position in that list rather than indexing by its global episode number.
++        pos = self.episodes.index(ep_idx) if self.episodes is not None else ep_idx
++        ep_start = self.episode_data_index["from"][pos]
++        ep_end = self.episode_data_index["to"][pos]
+         query_indices = {
+             key: [max(ep_start.item(), min(ep_end.item() - 1, idx + delta)) for delta in delta_idx]
+             for key, delta_idx in self.delta_indices.items()
+@@ -974,7 +977,9 @@ class LeRobotDataset(torch.utils.data.Dataset):
+             img_dir = self._get_image_file_path(
+                 episode_index=episode_index, image_key=key, frame_index=0
+             ).parent
+-            encode_video_frames(img_dir, video_path, self.fps, overwrite=True)
++            # H.264 instead of the default AV1: ~2x faster to encode on the laptop CPU, which matters
++            # because the arm waits while each test block's videos are encoded.
++            encode_video_frames(img_dir, video_path, self.fps, vcodec="h264", overwrite=True)
+             shutil.rmtree(img_dir)
+ 
+         # Update video info (only needed when first episode is encoded since it reads from episode 0)
+diff --git a/src/lerobot/motors/motors_bus.py b/src/lerobot/motors/motors_bus.py
+index 97830fc3..bc28b53f 100644
+--- a/src/lerobot/motors/motors_bus.py
++++ b/src/lerobot/motors/motors_bus.py
+@@ -1056,7 +1056,7 @@ class MotorsBus(abc.ABC):
+         motors: str | list[str] | None = None,
+         *,
+         normalize: bool = True,
+-        num_retry: int = 0,
++        num_retry: int = 1,
+     ) -> dict[str, Value]:
+         """Read the same register from several motors at once.
+ 
+@@ -1104,7 +1104,7 @@ class MotorsBus(abc.ABC):
+         length: int,
+         motor_ids: list[int],
+         *,
+-        num_retry: int = 0,
++        num_retry: int = 1,
+         raise_on_error: bool = True,
+         err_msg: str = "",
+     ) -> tuple[dict[int, int], int]:
+@@ -1113,7 +1113,7 @@ class MotorsBus(abc.ABC):
+             comm = self.sync_reader.txRxPacket()
+             if self._is_comm_success(comm):
+                 break
+-            logger.debug(
++            logger.info(
+                 f"Failed to sync read @{addr=} ({length=}) on {motor_ids=} ({n_try=}): "
+                 + self.packet_handler.getTxRxResult(comm)
+             )
+@@ -1151,7 +1151,7 @@ class MotorsBus(abc.ABC):
+         values: Value | dict[str, Value],
+         *,
+         normalize: bool = True,
+-        num_retry: int = 0,
++        num_retry: int = 1,
+     ) -> None:
+         """Write the same register on multiple motors.
+ 
+@@ -1192,7 +1192,7 @@ class MotorsBus(abc.ABC):
+         addr: int,
+         length: int,
+         ids_values: dict[int, int],
+-        num_retry: int = 0,
++        num_retry: int = 1,
+         raise_on_error: bool = True,
+         err_msg: str = "",
+     ) -> int:
+@@ -1201,7 +1201,7 @@ class MotorsBus(abc.ABC):
+             comm = self.sync_writer.txPacket()
+             if self._is_comm_success(comm):
+                 break
+-            logger.debug(
++            logger.info(
+                 f"Failed to sync write @{addr=} ({length=}) with {ids_values=} ({n_try=}): "
+                 + self.packet_handler.getTxRxResult(comm)
+             )
+diff --git a/src/lerobot/record.py b/src/lerobot/record.py
+index 09fa33fe..5b7c167c 100644
+--- a/src/lerobot/record.py
++++ b/src/lerobot/record.py
+@@ -57,12 +57,15 @@ lerobot-record \
+ ```
+ """
+ 
++import json
+ import logging
+ import time
+ from dataclasses import asdict, dataclass
+ from pathlib import Path
+ from pprint import pformat
+ 
++import torch
++
+ from lerobot.cameras import (  # noqa: F401
+     CameraConfig,  # noqa: F401
+ )
+@@ -80,6 +83,7 @@ from lerobot.robots import (  # noqa: F401
+     Robot,
+     RobotConfig,
+     bi_so100_follower,
++    bi_so101_follower,
+     hope_jr,
+     koch_follower,
+     make_robot_from_config,
+@@ -90,6 +94,7 @@ from lerobot.teleoperators import (  # noqa: F401
+     Teleoperator,
+     TeleoperatorConfig,
+     bi_so100_leader,
++    bi_so101_leader,
+     homunculus,
+     koch_leader,
+     make_teleoperator_from_config,
+@@ -169,6 +174,17 @@ class RecordConfig:
+     play_sounds: bool = True
+     # Resume recording on an existing dataset.
+     resume: bool = False
++    # Optional CSV with `episode_index,side` columns (L/R). When set, the episode announcement
++    # starts with the side to demonstrate, e.g. "Left. Recording episode 12".
++    side_schedule: str | Path | None = None
++    # Optional joint pose (one value per action feature, in order) the follower moves to, unrecorded,
++    # before each episode. Used to start policy rollouts from a fixed, laterally neutral "ready" pose
++    # instead of the idle home pose.
++    start_pose: list[float] | None = None
++    # Optional cap on the number of control steps (= recorded frames) per episode. The episode ends at
++    # whichever comes first, this or dataset.episode_time_s, so slow-thinking policies still get the
++    # same number of moves as fast ones.
++    max_steps: int | None = None
+ 
+     def __post_init__(self):
+         # HACK: We parse again the cli args here to get the pretrained path if there was one.
+@@ -187,6 +203,142 @@ class RecordConfig:
+         return ["policy"]
+ 
+ 
++def load_side_schedule(path: str | Path | None) -> dict[int, str]:
++    """Read an `episode_index,side` CSV into {episode_index: "left"/"right"}."""
++    if path is None:
++        return {}
++    import csv
++
++    names = {"L": "left", "R": "right"}
++    with open(path, newline="") as f:
++        return {int(row["episode_index"]): names[row["side"].strip().upper()] for row in csv.DictReader(f)}
++
++
++def move_to_pose(robot: Robot, pose: list[float], duration_s: float = 1.5, fps: int = 30) -> None:
++    """Glide the robot from where it is to `pose` (action-feature order), then let it settle."""
++    names = list(robot.action_features)
++    if len(pose) != len(names):
++        raise ValueError(f"start_pose needs {len(names)} values ({names}), got {len(pose)}")
++    obs = robot.get_observation()
++    start = [obs[name] for name in names]
++    if max(abs(s - p) for s, p in zip(start, pose)) < 6:
++        # Already there (the post-rollout lift-away ends at this pose; the elbow settles ~4 deg off
++        # its command under the arm's weight): skip the 1.5 s glide. Same target either way.
++        busy_wait(0.5)
++        return
++    steps = max(int(duration_s * fps), 1)
++    for i in range(1, steps + 1):
++        a = i / steps
++        robot.send_action({name: s + a * (p - s) for name, s, p in zip(names, start, pose)})
++        busy_wait(1 / fps)
++    busy_wait(0.5)
++
++
++def retract_to_pose(robot: Robot, pose: list[float], duration_s: float = 0.9, fps: int = 30) -> None:
++    """After a rollout, lift the arm away from the cup before swinging back.
++
++    During the reset the follower copies the leader resting at home, so without this it snaps straight
++    from the cup to home and drags through the cup. Stage 1 moves only shoulder lift and elbow to the
++    pose (arm rises and pulls back, base and wrist held still); stage 2 glides everything to the pose.
++    Nothing here is recorded.
++    """
++    names = list(robot.action_features)
++    obs = robot.get_observation()
++    now = [obs[name] for name in names]
++    # End with the elbow 15 deg more folded than the pose, so the next rollout's glide comes down into
++    # the pose from above, the same way as the block's first rollout (which starts from home). The
++    # elbow settles ~3 deg differently when it arrives from the other side (seen in the dp pilot:
++    # 74.8 from home vs 71.8 after a lift-away), and ACT's choice is sensitive to a few degrees.
++    above = [p + 15 if name.startswith("elbow_flex") else p for name, p in zip(names, pose)]
++    lifted = [a if name.startswith(("shoulder_lift", "elbow_flex")) else c for name, c, a in zip(names, now, above)]
++    move_to_pose(robot, lifted, duration_s, fps)
++    move_to_pose(robot, above, duration_s, fps)
++
++
++class RolloutLog:
++    """Side log for policy rollouts, written next to the dataset as meta/rollout_log.jsonl.
++
++    One "session" line with the run settings, then one "episode" line per rollout: the start pose
++    commanded and actually reached, when each policy call happened and how long it took (one call per
++    recorded frame, so index i lines up with frame i), and every action chunk the policy planned
++    (joint targets in degrees, first row = the action executed at that step).
++    """
++
++    def __init__(self, path: Path, policy: PreTrainedPolicy):
++        self.path = Path(path)
++        self.policy = policy
++        self.episode = None
++        select_action = policy.select_action
++
++        def logged_select_action(batch):
++            queue = self._queue()
++            replanned = queue is not None and len(queue) == 0
++            t0 = time.perf_counter()
++            action = select_action(batch)
++            ep = self.episode
++            if ep is not None:
++                ep["step_t"].append(round(t0 - ep["_t0"], 4))
++                ep["step_s"].append(round(time.perf_counter() - t0, 4))
++                if replanned:
++                    planned = [action, *self._queue()]
++                    ep["chunks"].append({
++                        "step": len(ep["step_s"]) - 1,
++                        "actions": [[round(v, 2) for v in a.reshape(-1).tolist()] for a in planned],
++                    })
++            return action
++
++        policy.select_action = logged_select_action
++
++    def _queue(self):
++        if hasattr(self.policy, "_action_queue"):  # ACT
++            return self.policy._action_queue
++        queues = getattr(self.policy, "_queues", None)  # Diffusion
++        return queues.get("action") if queues else None
++
++    def _write(self, record: dict) -> None:
++        with open(self.path, "a") as f:
++            f.write(json.dumps(record, default=str) + "\n")
++
++    def session(self, cfg: "RecordConfig") -> None:
++        p = cfg.policy
++        self._write({
++            "type": "session",
++            "time": time.strftime("%Y-%m-%d %H:%M:%S"),
++            "policy_path": str(p.pretrained_path),
++            "policy_type": p.type,
++            "n_action_steps": getattr(p, "n_action_steps", None),
++            "noise_scheduler_type": getattr(p, "noise_scheduler_type", None),
++            "num_inference_steps": getattr(p, "num_inference_steps", None),
++            "fps": cfg.dataset.fps,
++            "episode_time_s": cfg.dataset.episode_time_s,
++            "reset_time_s": cfg.dataset.reset_time_s,
++            "start_pose": cfg.start_pose,
++            "max_steps": cfg.max_steps,
++            "cameras": {k: asdict(v) for k, v in cfg.robot.cameras.items()},
++        })
++
++    def start(self, episode_index: int, robot: Robot, start_pose: list[float] | None) -> None:
++        obs = robot.get_observation()
++        self.episode = {
++            "type": "episode",
++            "episode_index": episode_index,
++            "wall_start": time.strftime("%Y-%m-%d %H:%M:%S"),
++            "start_pose_commanded": start_pose,
++            "start_pose_observed": [round(float(obs[name]), 2) for name in robot.action_features],
++            "_t0": time.perf_counter(),
++            "step_t": [],
++            "step_s": [],
++            "chunks": [],
++        }
++
++    def end(self, saved: bool) -> None:
++        if self.episode is not None:
++            self.episode.pop("_t0")
++            self.episode["saved"] = saved
++            self._write(self.episode)
++            self.episode = None
++
++
+ @safe_stop_image_writer
+ def record_loop(
+     robot: Robot,
+@@ -198,6 +350,7 @@ def record_loop(
+     control_time_s: int | None = None,
+     single_task: str | None = None,
+     display_data: bool = False,
++    max_steps: int | None = None,
+ ):
+     if dataset is not None and dataset.fps != fps:
+         raise ValueError(f"The dataset fps should be equal to requested fps ({dataset.fps} != {fps}).")
+@@ -224,8 +377,9 @@ def record_loop(
+         policy.reset()
+ 
+     timestamp = 0
++    steps = 0
+     start_episode_t = time.perf_counter()
+-    while timestamp < control_time_s:
++    while timestamp < control_time_s and (max_steps is None or steps < max_steps):
+         start_loop_t = time.perf_counter()
+ 
+         if events["exit_early"]:
+@@ -281,6 +435,7 @@ def record_loop(
+         dt_s = time.perf_counter() - start_loop_t
+         busy_wait(1 / fps - dt_s)
+ 
++        steps += 1
+         timestamp = time.perf_counter() - start_episode_t
+ 
+ 
+@@ -328,6 +483,10 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
+ 
+     # Load pretrained policy
+     policy = None if cfg.policy is None else make_policy(cfg.policy, ds_meta=dataset.meta)
++    if policy is not None:
++        # Trained weights can hold millions of denormal floats (tiny values near zero), which CPUs
++        # process ~15x slower. Treating them as zero leaves the actions effectively unchanged.
++        torch.set_flush_denormal(True)
+ 
+     robot.connect()
+     if teleop is not None:
+@@ -335,10 +494,23 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
+ 
+     listener, events = init_keyboard_listener()
+ 
++    side_schedule = load_side_schedule(cfg.side_schedule)
++
++    rollout_log = None
++    if policy is not None:
++        rollout_log = RolloutLog(dataset.root / "meta" / "rollout_log.jsonl", policy)
++        rollout_log.session(cfg)
++
+     with VideoEncodingManager(dataset):
+         recorded_episodes = 0
+         while recorded_episodes < cfg.dataset.num_episodes and not events["stop_recording"]:
+-            log_say(f"Recording episode {dataset.num_episodes}", cfg.play_sounds)
++            side = side_schedule.get(dataset.num_episodes)
++            side_text = f"{side.capitalize()}. " if side else ""
++            log_say(f"{side_text}Recording episode {dataset.num_episodes}", cfg.play_sounds)
++            if cfg.start_pose is not None:
++                move_to_pose(robot, cfg.start_pose)
++            if rollout_log is not None:
++                rollout_log.start(dataset.num_episodes, robot, cfg.start_pose)
+             record_loop(
+                 robot=robot,
+                 events=events,
+@@ -349,7 +521,11 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
+                 control_time_s=cfg.dataset.episode_time_s,
+                 single_task=cfg.dataset.single_task,
+                 display_data=cfg.display_data,
++                max_steps=cfg.max_steps,
+             )
++            if cfg.start_pose is not None:
++                # Lift clear of the cup before the reset (or before torque goes off after the last run).
++                retract_to_pose(robot, cfg.start_pose)
+ 
+             # Execute a few seconds without recording to give time to manually reset the environment
+             # Skip reset for the last episode to be recorded
+@@ -357,24 +533,34 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
+                 (recorded_episodes < cfg.dataset.num_episodes - 1) or events["rerecord_episode"]
+             ):
+                 log_say("Reset the environment", cfg.play_sounds)
+-                record_loop(
+-                    robot=robot,
+-                    events=events,
+-                    fps=cfg.dataset.fps,
+-                    teleop=teleop,
+-                    control_time_s=cfg.dataset.reset_time_s,
+-                    single_task=cfg.dataset.single_task,
+-                    display_data=cfg.display_data,
+-                )
++                if cfg.start_pose is not None:
++                    # Policy rollouts: the arm already waits at the start pose after the lift-away, so
++                    # don't let it copy the leader back home only to glide out again. Just hold still
++                    # for reset_time_s (time to straighten a cup).
++                    busy_wait(cfg.dataset.reset_time_s)
++                else:
++                    record_loop(
++                        robot=robot,
++                        events=events,
++                        fps=cfg.dataset.fps,
++                        teleop=teleop,
++                        control_time_s=cfg.dataset.reset_time_s,
++                        single_task=cfg.dataset.single_task,
++                        display_data=cfg.display_data,
++                    )
+ 
+             if events["rerecord_episode"]:
+                 log_say("Re-record episode", cfg.play_sounds)
+                 events["rerecord_episode"] = False
+                 events["exit_early"] = False
+                 dataset.clear_episode_buffer()
++                if rollout_log is not None:
++                    rollout_log.end(saved=False)
+                 continue
+ 
+             dataset.save_episode()
++            if rollout_log is not None:
++                rollout_log.end(saved=True)
+             recorded_episodes += 1
+ 
+     log_say("Stop recording", cfg.play_sounds, blocking=True)
+diff --git a/src/lerobot/replay.py b/src/lerobot/replay.py
+index 2b62fd67..539c8d7f 100644
+--- a/src/lerobot/replay.py
++++ b/src/lerobot/replay.py
+@@ -52,6 +52,7 @@ from lerobot.robots import (  # noqa: F401
+     Robot,
+     RobotConfig,
+     bi_so100_follower,
++    bi_so101_follower,
+     hope_jr,
+     koch_follower,
+     make_robot_from_config,
+diff --git a/src/lerobot/robots/utils.py b/src/lerobot/robots/utils.py
+index 7486ee49..39813b33 100644
+--- a/src/lerobot/robots/utils.py
++++ b/src/lerobot/robots/utils.py
+@@ -61,6 +61,10 @@ def make_robot_from_config(config: RobotConfig) -> Robot:
+         from .bi_so100_follower import BiSO100Follower
+ 
+         return BiSO100Follower(config)
++    elif config.type == "bi_so101_follower":
++        from .bi_so101_follower import BiSO101Follower
++
++        return BiSO101Follower(config)
+     elif config.type == "mock_robot":
+         from tests.mocks.mock_robot import MockRobot
+ 
+@@ -74,7 +78,8 @@ def ensure_safe_goal_position(
+ ) -> dict[str, float]:
+     """Caps relative action target magnitude for safety."""
+ 
+-    if isinstance(max_relative_target, float):
++    # The robot configs declare max_relative_target as an int, so accept ints too.
++    if isinstance(max_relative_target, (int, float)):
+         diff_cap = dict.fromkeys(goal_present_pos, max_relative_target)
+     elif isinstance(max_relative_target, dict):
+         if not set(goal_present_pos) == set(max_relative_target):
+@@ -99,7 +104,9 @@ def ensure_safe_goal_position(
+             }
+ 
+     if warnings_dict:
+-        logging.warning(
++        # debug, not warning: with a deliberate speed limit this fires on most moves and floods the
++        # console; the dataset's recorded actions already hold the clamped values.
++        logging.debug(
+             "Relative goal position magnitude had to be clamped to be safe.\n"
+             f"{pformat(warnings_dict, indent=4)}"
+         )
+diff --git a/src/lerobot/teleoperate.py b/src/lerobot/teleoperate.py
+index e7be6967..0d24e8b1 100644
+--- a/src/lerobot/teleoperate.py
++++ b/src/lerobot/teleoperate.py
+@@ -65,6 +65,7 @@ from lerobot.robots import (  # noqa: F401
+     Robot,
+     RobotConfig,
+     bi_so100_follower,
++    bi_so101_follower,
+     hope_jr,
+     koch_follower,
+     make_robot_from_config,
+@@ -75,6 +76,7 @@ from lerobot.teleoperators import (  # noqa: F401
+     Teleoperator,
+     TeleoperatorConfig,
+     bi_so100_leader,
++    bi_so101_leader,
+     gamepad,
+     homunculus,
+     koch_leader,
+diff --git a/src/lerobot/teleoperators/utils.py b/src/lerobot/teleoperators/utils.py
+index 344a95d7..a2b96acc 100644
+--- a/src/lerobot/teleoperators/utils.py
++++ b/src/lerobot/teleoperators/utils.py
+@@ -65,5 +65,9 @@ def make_teleoperator_from_config(config: TeleoperatorConfig) -> Teleoperator:
+         from .bi_so100_leader import BiSO100Leader
+ 
+         return BiSO100Leader(config)
++    elif config.type == "bi_so101_leader":
++        from .bi_so101_leader import BiSO101Leader
++
++        return BiSO101Leader(config)
+     else:
+         raise ValueError(config.type)

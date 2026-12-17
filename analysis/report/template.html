@@ -1,0 +1,592 @@
+<meta charset="utf-8">
+<title>Left Cup, Right Cup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Serif:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column (~68ch) with figures allowed to run wider; lab-report hierarchy, side colours carry meaning everywhere. */
+:root{
+  --bg:#f4f6f8; --surface:#ffffff; --fg:#1a1f27; --muted:#5a6473; --rule:#d9dee5; --soft:#eaeef2;
+  --left:#3651c9; --right:#d0570f; --neither:#97a1ad; --accent:#0d6b73; --warn:#a4262c;
+  --left-soft:rgba(54,81,201,.12); --right-soft:rgba(208,87,15,.12);
+  --f-display:"IBM Plex Serif",Georgia,"Times New Roman",serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1318; --surface:#161b22; --fg:#e4e8ee; --muted:#9aa4b2; --rule:#2a313b; --soft:#1d232c;
+  --left:#7f97ff; --right:#ff8f4f; --neither:#6c7684; --accent:#4cc2cc; --warn:#ff7b82;
+  --left-soft:rgba(127,151,255,.16); --right-soft:rgba(255,143,79,.16); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1318; --surface:#161b22; --fg:#e4e8ee; --muted:#9aa4b2; --rule:#2a313b; --soft:#1d232c;
+  --left:#7f97ff; --right:#ff8f4f; --neither:#6c7684; --accent:#4cc2cc; --warn:#ff7b82;
+  --left-soft:rgba(127,151,255,.16); --right-soft:rgba(255,143,79,.16); color-scheme:dark}
+
+body{background:var(--bg);color:var(--fg);font:16px/1.62 var(--f-body);}
+.page{max-width:1060px;margin:0 auto;padding-inline:20px;padding-block:28px 80px}
+.col{max-width:700px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:clamp(2.1rem,5vw,3.1rem);font-weight:600;letter-spacing:-.01em}
+h2{font-size:1.65rem;font-weight:600;margin-top:64px;padding-top:18px;border-top:1px solid var(--rule)}
+h3{font-size:1.18rem;font-weight:600;margin-top:34px}
+p{margin:14px 0}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.eyebrow{font:500 .78rem/1.3 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{font-size:1.16rem;color:var(--fg);max-width:700px}
+.byline{color:var(--muted);font-size:.92rem;margin-top:10px}
+.L{color:var(--left);font-weight:600}.R{color:var(--right);font-weight:600}.N{color:var(--muted);font-weight:600}
+.mono,code{font-family:var(--f-mono);font-size:.9em}
+code{background:var(--soft);padding:1px 5px;border-radius:4px}
+.num{font-variant-numeric:tabular-nums}
+small,.note{color:var(--muted);font-size:.88rem}
+
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;margin:22px 0 0;padding:12px 0;border-block:1px solid var(--rule);font-size:.9rem}
+.toc a{text-decoration:none;color:var(--muted)} .toc a:hover{color:var(--accent)}
+
+.findings{display:grid;gap:14px;margin:26px 0;padding:0;list-style:none;counter-reset:f}
+.findings li{display:grid;grid-template-columns:2.2rem 1fr;gap:4px 10px;min-width:0}
+.findings li::before{counter-increment:f;content:counter(f);font:600 1.05rem var(--f-mono);color:var(--accent);padding-top:2px}
+.findings b{font-weight:600}
+
+figure{margin:28px 0;padding:0}
+figcaption{color:var(--muted);font-size:.9rem;margin-top:8px;max-width:700px}
+figcaption b{color:var(--fg);font-weight:600}
+.chart{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:14px;overflow-x:auto}
+.chart svg{display:block;width:100%;height:auto;min-width:300px}
+svg text{fill:var(--muted);font-family:var(--f-body);font-size:12px}
+svg .t-strong{fill:var(--fg);font-weight:600}
+svg .ax{stroke:var(--rule);fill:none} svg .grid{stroke:var(--soft);fill:none}
+svg .fl{fill:var(--left)} svg .fr{fill:var(--right)} svg .fn{fill:var(--neither)} svg .ff{fill:var(--fg)} svg .fa{fill:var(--accent)} svg .fw{fill:var(--warn)}
+svg .sl{stroke:var(--left);fill:none} svg .sr{stroke:var(--right);fill:none} svg .sn{stroke:var(--neither);fill:none} svg .sf{stroke:var(--fg);fill:none} svg .sm{stroke:var(--muted);fill:none} svg .sa{stroke:var(--accent);fill:none}
+svg .bandL{fill:var(--left-soft)} svg .bandR{fill:var(--right-soft)}
+svg .bg{fill:var(--surface)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.85rem;color:var(--muted);margin:0 0 8px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+
+.tablewrap{overflow-x:auto;margin:20px 0;border:1px solid var(--rule);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+th,td{padding:8px 12px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font-weight:600;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;background:var(--soft)}
+td:first-child,th:first-child{text-align:left}
+tr:last-child td{border-bottom:0}
+td.bad{color:var(--warn);font-weight:600} td.good{color:var(--accent);font-weight:600}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.78rem;font-weight:600;background:var(--soft);color:var(--muted)}
+.pill.miss{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.pill.near{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+
+.photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.photos figure{margin:0}
+.photos img{border-radius:6px;display:block;width:100%}
+.strip{display:grid;grid-template-columns:4.5rem repeat(6,minmax(0,1fr));gap:4px;align-items:center;font-size:.8rem;color:var(--muted)}
+.strip img{width:100%;border-radius:3px;display:block}
+.strip .hdr{text-align:center;font-family:var(--f-mono)}
+.callout{border-left:3px solid var(--accent);padding:4px 0 4px 16px;margin:22px 0;max-width:700px}
+.callout.warn{border-color:var(--warn)}
+dl.gloss{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px 18px;max-width:760px}
+dl.gloss dt{font-weight:600} dl.gloss dd{margin:0;min-width:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.two>*{min-width:0}
+@media (max-width:560px){dl.gloss{grid-template-columns:1fr}dl.gloss dd{margin-bottom:8px}.strip{grid-template-columns:3rem repeat(6,minmax(0,1fr))}}
+</style>
+
+<div class="page">
+<header class="col" style="max-width:780px">
+  <div class="eyebrow">CS2470 research project · results report</div>
+  <h1 style="margin-top:8px">Left Cup, Right Cup</h1>
+  <p class="lede">We trained a robot arm to copy a person who reaches for a left or a right cup in a known ratio. Does the robot repeat that ratio when it runs on its own?</p>
+  <div class="byline">Gordon Jin · Brown University · robot tests run 6–7 December 2026 · 321 rollouts on a SO-101 arm</div>
+  <nav class="toc" aria-label="Contents">
+    <a href="#summary">Summary</a><a href="#question">The question</a><a href="#setup">Setup</a><a href="#results">Results</a>
+    <a href="#how">How the robot decides</a><a href="#robust">Robustness</a><a href="#run">The test run</a>
+    <a href="#discussion">Discussion</a><a href="#limits">Limitations</a><a href="#appendix">Appendix</a>
+  </nav>
+</header>
+
+<section id="summary">
+  <h2>Summary</h2>
+  <div class="col">
+  <p>A person recorded 151 demonstrations of a robot arm moving from its rest position to hover over one of two cups. From these, three training sets of 100 demonstrations were built, with the right cup chosen in 50%, 20% and 5% of them. Two well-known learning methods, <b>ACT</b> and <b>Diffusion Policy</b>, were each trained on all three sets, giving six robot "policies". Each policy then ran the task by itself 34 to 100 times, and we recorded which cup it went to.</p>
+  </div>
+  <ol class="findings col">
+    <li><div><b>No policy reproduced the ratio it was trained on.</b> In all six cases the training ratio lies outside the 95% confidence interval of what the robot did. Five of the six miss by 24 to 80 percentage points.</div></li>
+    <li><div><b>ACT behaves almost deterministically.</b> Trained on 50/50 and 80/20, it went to the <span class="R">right</span> cup in 70 of 70 rollouts. Trained on 95/5 it mostly went <span class="L">left</span>, but it often stalled between the cups. ACT's first plan already commits it to a side before the arm moves.</div></li>
+    <li><div><b>Diffusion Policy varies from run to run, but not in the right proportions.</b> Trained on 50/50 it went right only 14% of the time. Trained on 80/20 it went right 91% of the time, the opposite of its training data. The 95/5 policy came closest: 11% right under the main scoring rule and 4–5% under the alternative rules.</div></li>
+    <li><div><b>The side is decided in the first fraction of a second.</b> In 93% of Diffusion rollouts, the very first 0.4-second plan already leans toward the cup the arm ends up at. The arm commits to a side about as fast as the human did in the demonstrations.</div></li>
+    <li><div><b>The result is robust.</b> Other scoring rules, dropping rollouts with possible cup or camera problems, and checks for drift over time do not change the conclusion. With one trained model per training set, the evidence fits best with each trained model having its own side preference. It does not fit a model that has learned the training proportions.</div></li>
+  </ol>
+  <figure>
+    <div class="chart" id="fig-cal" role="img" aria-label="Calibration chart: fraction of right-cup choices by the robot versus in training, for six policies"></div>
+    <figcaption><b>Figure 1. Trained ratio vs. robot behaviour.</b> Each point is one policy. The horizontal position is the share of right-cup demonstrations in its training set. The vertical position is the share of its rollouts that went right, counting only rollouts that chose a side. Bars are 95% confidence intervals. A policy that copied its training ratio would sit on the dashed line.</figcaption>
+  </figure>
+</section>
+
+<section id="question">
+  <h2>The question, in plain terms</h2>
+  <div class="col">
+  <p><b>Imitation learning</b> teaches a robot by example. A person moves the robot through a task many times while cameras and joint sensors record everything. A neural network, the <b>policy</b>, is then trained to map what the robot sees and feels to the next movement. At test time the policy drives the robot by itself.</p>
+  <p>Real demonstrations are often <b>multimodal</b>: there is more than one correct way to do the task. Here the task is "go to a cup", and both cups are correct. The person picked a side for each demonstration according to a schedule. Nothing in the scene says which cup to choose, so a perfect imitator should choose at random, in the same proportions the person did.</p>
+  <p>Older imitation methods were known to fail at this. Asked to imitate "sometimes left, sometimes right", a network trained to predict the single best movement tends to average the two and go straight down the middle. The two methods tested here were designed partly to fix this:</p>
+  <ul>
+    <li><b>ACT</b> (Action Chunking with Transformers) predicts a whole <i>chunk</i> of 100 future movements at once. During training it uses a hidden "style" variable to represent different ways of doing the task. At test time that variable is fixed at its average value, so the same input always gives the same plan.</li>
+    <li><b>Diffusion Policy</b> generates movements the way image generators make pictures: it starts from random noise and refines it into a plan over several steps. Because each plan starts from fresh noise, it can produce a different plan each time and should be able to represent "left or right".</li>
+  </ul>
+  <p>The question: <b>when the demonstrations go left and right in a known ratio, does each trained policy go left and right in that same ratio?</b> We tested three ratios (50/50, 80/20, 95/5 left/right). The skewed ratios test whether a policy keeps a rare behaviour or drops it.</p>
+  </div>
+</section>
+
+<section id="setup">
+  <h2>Setup</h2>
+  <h3>The robot and the scene</h3>
+  <div class="col"><p>The robot is a <b>SO-101</b>, a low-cost 6-joint arm (base rotation, shoulder, elbow, wrist bend, wrist roll, gripper) controlled through the open-source LeRobot library. Two cameras feed the policy: a fixed overhead camera and a small camera on the wrist (the "hand-eye" camera). Two cups sit on the table, one on each side of the arm. All policies ran on a laptop CPU at 20 control steps per second.</p></div>
+  <div class="photos">
+    <figure><img src="__IMG_scene_overhead__" alt="Overhead camera view: two cups on a light table, arm base at the bottom"><figcaption>Overhead camera at the start of a rollout. The cups appear at left and right; the arm base is at the bottom edge.</figcaption></figure>
+    <figure><img src="__IMG_scene_handeye__" alt="Hand-eye camera view from the wrist at the start pose"><figcaption>Wrist (hand-eye) camera at the same moment.</figcaption></figure>
+  </div>
+
+  <h3>One rollout, frame by frame</h3>
+  <div class="col"><p>A <b>rollout</b> is one run of the policy: the arm starts from a fixed ready pose and the policy has 120 steps (6 seconds of motion) to act. Below are two Diffusion Policy rollouts, one to each side, seen from both cameras.</p></div>
+  <figure>
+    <div class="strip" id="strip"></div>
+    <figcaption><b>Figure 2.</b> Diffusion Policy (50/50 training set), rollouts #1 (<span class="L">left</span>) and #5 (<span class="R">right</span>). Columns are steps 0 to 119; at 20 steps per second, step 20 is 1 second in.</figcaption>
+  </figure>
+
+  <h3>Demonstrations and training sets</h3>
+  <div class="col">
+  <p>The person recorded 151 demonstrations by moving a second "leader" arm while the robot copied it: 100 to the <span class="L">left</span> cup, 50 to the <span class="R">right</span> cup, and one unusable. Each demonstration was labelled by the direction of its largest base rotation (more than 15°), the same rule used to score the robot.</p>
+  <p>Each training set holds exactly 100 demonstrations:</p>
+  </div>
+  <div class="tablewrap" style="max-width:700px"><table>
+    <tr><th>Training set</th><th>Left demos</th><th>Right demos</th><th>Right share</th></tr>
+    <tr><td>50/50</td><td>50</td><td>50</td><td>50%</td></tr>
+    <tr><td>80/20</td><td>80</td><td>20</td><td>20%</td></tr>
+    <tr><td>95/5</td><td>95</td><td>5</td><td>5%</td></tr>
+  </table></div>
+  <div class="callout col">
+    <p><b>A flaw found and fixed before testing.</b> The first version of the training sets took the first left demos and the first right demos in recording order. The right-cup demos were recorded later, so in the 50/50 set they all came from later recording sessions. Small changes over the evening (lighting, the exact cup positions) told the model which side to pick. On held-out late-session left demos, the first 50/50 ACT model predicted "right" 41 times out of 50. The sets were rebuilt so that left and right demos are spread evenly across all recording sessions, and all six models were retrained. Only these rebuilt (v2) models appear in this report. An offline check confirmed the fix: the new 80/20 and 95/5 ACT models can no longer tell from a demo's opening frames which side it went to (side-dependence of +0.07 and −0.16, both near zero).</p>
+  </div>
+
+  <h3>Training</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Setting</th><th>ACT</th><th>Diffusion Policy</th></tr>
+    <tr><td>Training steps / batch size</td><td>60,000 / 8</td><td>50,000 / 32</td></tr>
+    <tr><td>Image encoder</td><td>ResNet-18, ImageNet pre-trained</td><td>ResNet-18 from scratch, random crop 432×576</td></tr>
+    <tr><td>Input history</td><td>current frame</td><td>last 2 frames</td></tr>
+    <tr><td>Plan length / steps carried out before replanning</td><td>100 / 100</td><td>16 / 8</td></tr>
+    <tr><td>Randomness at test time</td><td>none (style variable fixed at its mean)</td><td>fresh noise each plan; 10 refinement (DDIM) steps</td></tr>
+    <tr><td>Time to compute a plan on the laptop</td><td class="num">≈ 0.44 s</td><td class="num">≈ 0.99 s</td></tr>
+    <tr><td>Training data, seed</td><td colspan="2" style="text-align:center">same 100 demonstrations per set for both methods; seed 1000; identical settings across the three sets</td></tr>
+  </table></div>
+
+  <h3>Test protocol</h3>
+  <div class="col">
+  <ul>
+    <li><b>Start pose.</b> Every rollout started from the same ready pose: arm slightly raised, centred between the cups. The pose was fixed before the v2 models existed, at the midpoint of the left and right demonstrations' early poses. It was not tuned to any test result. Measured start poses varied by less than 2° per joint, apart from one rollout noted below.</li>
+    <li><b>Budget.</b> 120 policy steps (6 s of motion at 20 Hz) per rollout. Every pilot run had chosen its side well within that.</li>
+    <li><b>Scoring (fixed before testing).</b> The base joint's largest swing from its start angle decides the choice: more than 15° to the left is <span class="L">L</span>, more than 15° to the right is <span class="R">R</span>, otherwise <span class="N">neither</span>. The right share is R / (L + R), with a 95% Wilson confidence interval.</li>
+    <li><b>Schedule.</b> 400 rollouts planned (50 per policy, 100 for the 95/5 policies because the rare side needs more samples). They were run in three rounds, interleaving the six policies so that slow changes in the room would affect them all alike.</li>
+    <li><b>Hands-free operation with checks.</b> A script ran each block of rollouts. After each block it checked the rollout count, settings, start poses, videos and cup positions, and sent a phone alert if a cup looked out of place.</li>
+  </ul>
+  </div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <div class="col"><p>321 of the 400 planned rollouts were completed before the wrist camera failed (details in <a href="#run">The test run</a>). Every policy has at least 34 rollouts. That is enough, because every gap between robot and training ratio is far larger than the uncertainty.</p></div>
+  <div class="tablewrap"><table id="tbl-main"></table></div>
+  <div class="col"><p class="note">"p vs. trained" is an exact two-sided binomial test of whether the robot's right share could plausibly equal the training share. Small values mean it could not. Rollouts scored <span class="N">neither</span> are excluded from the share but shown in the counts.</p></div>
+  <figure>
+    <div class="legend"><span style="--c:var(--left)">Left</span><span style="--c:var(--neither)">Neither</span><span style="--c:var(--right)">Right</span><span style="--c:var(--fg)">│ training mix</span></div>
+    <div class="chart" id="fig-bars" role="img" aria-label="Stacked bars of left, neither and right rollouts per policy"></div>
+    <figcaption><b>Figure 3. Where each policy went.</b> Each bar shows one policy's rollouts, split into left, neither and right. The black tick marks where the left/right boundary would fall if the policy matched its training mix.</figcaption>
+  </figure>
+
+  <h3>Comparing policies</h3>
+  <div class="col">
+  <p>Two-sided Fisher exact tests on left vs. right counts:</p>
+  </div>
+  <div class="tablewrap" style="max-width:700px"><table id="tbl-pairs"></table></div>
+  <div class="callout warn col"><p><b>Read these comparisons with care.</b> Each training set produced one trained model per method, so a difference between two policies could come from the training set or from the randomness of that particular training run. We can't separate the two. The pattern argues against a clean effect of the training ratio. For Diffusion Policy the right share goes 14% → 91% → 11% as the right-cup demos go from 50% to 20% to 5%. That doesn't follow the training ratio, and the 50/50 and 95/5 Diffusion policies are statistically indistinguishable (p = 0.60).</p></div>
+</section>
+
+<section id="how">
+  <h2>How the robot decides</h2>
+  <h3>Trajectories</h3>
+  <div class="col"><p>The base joint angle (shoulder pan) shows where the arm is heading: negative is toward the left cup, positive toward the right. Below is every rollout's base angle over its 120 steps, measured from its starting angle, next to the human demonstrations aligned at the moment the arm started moving.</p></div>
+  <figure>
+    <div class="legend"><span style="--c:var(--left)">scored Left</span><span style="--c:var(--right)">scored Right</span><span style="--c:var(--neither)">scored Neither</span></div>
+    <div class="chart" id="fig-traj" role="img" aria-label="Small multiples of base-joint trajectories for demonstrations and six policies"></div>
+    <figcaption><b>Figure 4. Base angle over time, every rollout.</b> The shaded bands mark ±15°, the scoring threshold. The demonstrations reach about ±20° to ±28° and stay there. ACT 50/50 and 80/20 trace near-identical paths every time. ACT 95/5 often swings part-way left, returns toward the middle and hovers between the cups. Many of its right scores come from a drift after step 100, when it makes its second plan. Diffusion 80/20 reaches right and then sags back toward the middle.</figcaption>
+  </figure>
+
+  <h3>How fast the side is chosen</h3>
+  <figure>
+    <div class="chart" id="fig-time" role="img" aria-label="Dot plot of the step at which each rollout crossed 15 degrees"></div>
+    <figcaption><b>Figure 5. Step at which the base first passed 15° from its start.</b> One dot per rollout or demonstration; the vertical line is the median. For demonstrations the count starts when the arm begins to move (the person often waited several seconds first). The policies cross the threshold after 8 to 14 steps (0.4–0.7 s), about as quickly as the person did (median 7–8 steps). Each policy commits to a side almost at once.</figcaption>
+  </figure>
+
+  <h3>The first plan already contains the choice</h3>
+  <div class="col">
+  <p>ACT plans 100 steps at once and carries all of them out before planning again. Its very first plan, made from a single camera snapshot at the start pose, decides the outcome. For the 50/50 and 80/20 ACT policies that plan pointed right in all 70 rollouts. For 95/5 it pointed left in all 67, but often only part-way. The right scores in that policy come mostly from the second plan at step 100.</p>
+  <p>Diffusion Policy replans every 8 steps, so it could in principle change its mind. In practice it rarely does. The chart below shows where the very first plan points the base after its 8 steps, coloured by where the arm ended up.</p>
+  </div>
+  <figure>
+    <div class="chart" id="fig-lean" role="img" aria-label="Dot plot of first-plan lean coloured by final side"></div>
+    <figcaption><b>Figure 6. Where the first 8-step plan points, by final outcome (Diffusion Policy).</b> Each dot is one rollout. Its position is the base angle the first plan aims for after 8 steps; its colour is the side the rollout ended up scored as. The first plan's direction matches the final side in <span id="lean-agree"></span> of Diffusion rollouts. The policy's lopsidedness is already present in its first random plan. It doesn't build up later through feedback.</figcaption>
+  </figure>
+</section>
+
+<section id="robust">
+  <h2>Robustness checks</h2>
+  <h3>Different scoring rules</h3>
+  <div class="col"><p>The main rule counts the largest swing in the first 120 steps. Two alternatives look at where the arm <i>stays</i>. The <b>dwell rule</b> uses the median base angle over steps 40–100, after the reach and before ACT's second plan. The <b>final-position rule</b> uses the angle at step 119. The same ±15° threshold applies.</p></div>
+  <div class="tablewrap"><table id="tbl-sens"></table></div>
+  <div class="col"><p>The headline holds for five policies under every rule. ACT 50/50 and 80/20 are 100% right under all of them. Diffusion 50/50 stays 8–18% right and Diffusion 80/20 stays 78–96% right. Two cells depend on the rule:</p>
+  <ul>
+    <li><b>ACT 95/5</b> mostly ends up <i>between</i> the cups. By the dwell rule, 50 of its 67 rollouts belong to neither side. Its 30% right share under the main rule mostly reflects the drift after its second plan, and the final-position rule pushes it to 49%. This policy has largely failed to commit to either cup, which is the averaging behaviour that older methods are known for.</li>
+    <li><b>Diffusion 95/5</b> is the one case where the rule decides whether it "matches". Under the main rule it went right 11% of the time (CI 6–19%, excluding 5%). Under the dwell and final-position rules, which ignore brief visits to the right side, it went right 4–5% of the time, consistent with its training. It is the best-calibrated policy, but by the pre-registered rule it is still off.</li>
+  </ul></div>
+
+  <h3>Cup positions</h3>
+  <div class="col"><p>The cups were taped down, but the reset between rollouts sometimes nudged them, and the person straightened them by hand during the run. Two independent checks compared each rollout's first overhead frame with the demonstrations. One read the live camera frames during the run; the other read the saved videos afterwards. Together they flagged <span id="cup-either"></span> rollouts, but agreed on only <span id="cup-both"></span>. In the eight rollouts both checks flagged, four show the person's hand fixing the right cup as the rollout began. The other four show the right cup nudged by a centimetre or two. Most single-check flags, including the largest, are measurement artefacts. The 93-pixel reading below is for a cup that moved perhaps 15 pixels.</p></div>
+  <div class="two">
+    <figure>
+      <div class="chart" id="fig-cup" role="img" aria-label="Scatter of right-cup offset measured from saved video versus live frames"></div>
+      <figcaption><b>Figure 7. Right-cup offset at the start of each rollout, as measured by the two checks.</b> The dashed lines show the 20-pixel alarm threshold. The checks agree on most rollouts (median difference 1.9 px), but the saved-video check produces large outliers.</figcaption>
+    </figure>
+    <div class="photos" style="grid-template-columns:1fr 1fr;align-content:start">
+      <figure><img src="__IMG_cup_flag_worst__" alt="Overhead frame with both cups upright, right cup slightly shifted"><figcaption>Largest flag (ACT 50/50 #7, "93 px"): both cups upright; the right cup is slightly off.</figcaption></figure>
+      <figure><img src="__IMG_cup_hand__" alt="Overhead frame with a hand placing the right cup"><figcaption>Diffusion 80/20 #33: a hand is resetting the right cup.</figcaption></figure>
+    </div>
+  </div>
+  <div class="col"><p>Removing rollouts flagged by both checks, or even by either check, does not change any conclusion (table above).</p></div>
+
+  <h3>A camera colour shift</h3>
+  <div class="col"><p>After a wrist-camera cable was re-plugged in the final round, the overhead camera's automatic white balance came back wrong. Twelve Diffusion 50/50 rollouts (#34–45) were recorded with a strong orange cast, about twice the normal red-to-blue ratio. All twelve went left. At the policy's usual left rate, 12 in a row happens about 9–16% of the time, so this could be chance. Still, the images were unlike anything in training. Without them, Diffusion 50/50 goes right 18% of the time (CI 9–33%), still far from 50%.</p></div>
+  <div class="photos" style="max-width:700px">
+    <figure><img src="__IMG_scene_overhead__" alt="Normal overhead colours"><figcaption>Normal colour.</figcaption></figure>
+    <figure><img src="__IMG_orange_cast__" alt="Overhead frame with orange colour cast"><figcaption>Diffusion 50/50 #40, orange cast.</figcaption></figure>
+  </div>
+
+  <h3>Stability over time</h3>
+  <div class="tablewrap"><table id="tbl-rounds"></table></div>
+  <div class="col"><p>No policy's left/right split changed significantly between rounds (chi-square tests, all p ≥ 0.13). A runs test found no streakiness in the order of choices (all p ≥ 0.06), so successive rollouts behave like independent draws. Diffusion 50/50 went 16-for-16 left in round 3. Twelve of those are the colour-cast rollouts above, and the round difference is not significant (p = 0.13).</p></div>
+
+  <h3>Can anything we measured predict the side?</h3>
+  <div class="col"><p>For the four policies that went both ways, we tested whether ten measured quantities differed between left and right rollouts: six start joint angles, the two cup offsets, scene brightness and rollout order. Each was summarised as an AUC, where 0.5 means no relationship. That is <span id="pred-n"></span> tests. Four came out below p = 0.05, about what chance alone produces, and after Holm correction for multiple testing none is close to significant (smallest corrected p = <span id="pred-min"></span>). Whatever tips a Diffusion rollout left or right is not visible in these measurements; it is most likely the random noise each plan starts from.</p></div>
+  <div class="tablewrap"><table id="tbl-pred"></table></div>
+
+  <h3>Earlier pilot runs</h3>
+  <div class="col"><p>Short pilot runs before the main test point the same way. They are not part of the results, because settings and models changed between them.</p></div>
+  <div class="tablewrap" style="max-width:760px"><table id="tbl-pilots"></table></div>
+  <div class="col"><p>The informative pair is the first two rows. The original (v1) ACT 50/50 model went left at this start pose. The retrained (v2) model, trained on a rebuilt 50/50 set with the same start pose, went right every time. The side ACT "chooses" therefore changed with the training run, while the ratio of left to right in the data stayed at 50/50.</p></div>
+</section>
+
+<section id="run">
+  <h2>The test run</h2>
+  <div class="col"><p>The rollouts ran overnight from <span id="t-first"></span> to <span id="t-last"></span>, with an AI agent starting each block and checking it. The chart shows every block attempt. Crashes added no rollouts, and partial blocks kept the rollouts finished before the failure.</p></div>
+  <figure>
+    <div class="legend"><span style="--c:var(--accent)">completed block</span><span style="--c:var(--neither)">partial block</span><span style="--c:var(--warn)">crash</span></div>
+    <div class="chart" id="fig-timeline" role="img" aria-label="Timeline of test blocks per policy over the night"></div>
+    <figcaption><b>Figure 8. Timeline.</b> Diffusion blocks take about three times as long as ACT blocks: each Diffusion rollout spends about 1 s computing each of 15 plans, and the arm pauses during that time. From 02:18 the hardware began failing: first a motor dropout, then five failures of the wrist camera's USB connection. The camera recovered when re-plugged and then dropped out again within minutes of arm motion. The run ended there.</figcaption>
+  </figure>
+  <div class="tablewrap" style="max-width:760px"><table id="tbl-cover"></table></div>
+  <div class="col">
+  <p>The missing 79 rollouts were all scheduled for round 3. They were lost because of hardware failure, not because of anything the robot did, so stopping early does not bias the results. Even if every missing rollout had gone to whichever side helped most, no policy could have reached its training ratio. For example, ACT 80/20 would still have gone right in at least 68% of its rollouts against 20% in training.</p>
+  <p>Other incidents, all recorded in the run journal:</p>
+  <ul>
+    <li>The first block failed to launch because the child shell picked up the wrong Python environment. It was relaunched with no setting changes.</li>
+    <li>One Diffusion block was killed when the laptop ran low on memory, before any rollout was saved, and was rerun from scratch.</li>
+    <li>Diffusion 50/50 rollout #46, the first after the arm and camera were reconnected, started with the elbow 3° off (71.7° vs 74.9 ± 2.5°). It was kept and went left, like 42 of the other 49.</li>
+  </ul>
+  </div>
+</section>
+
+<section id="discussion">
+  <h2>Discussion</h2>
+  <div class="col">
+  <p><b>ACT can't represent a random choice at test time.</b> ACT learns the variety in its demonstrations through a hidden style variable, but at test time that variable is set to its average value. The policy then becomes a fixed function from camera image and joint angles to a 100-step plan. With the scene the same in every rollout, the same plan comes out every time. 70 of 70 right for the 50/50 and 80/20 models is exactly that. The side it picks depends on where the start snapshot falls relative to an internal boundary, which came out on the right for these two models. When the boundary lies close to the start snapshot, as appears to be the case for 95/5, the plan blends both sides. The arm then goes part-way and hovers between the cups, the same averaging failure that ACT was designed to avoid.</p>
+  <p><b>Diffusion Policy samples, but from the wrong distribution.</b> Diffusion rollouts do vary. All three Diffusion policies went both ways, and successive choices look like independent coin flips. But the coins are heavily biased, and not in line with the training data: 14% right for a 50/50 policy and 91% right for an 80/20 policy. The bias is already present in the first plan. Possible reasons, none tested here:</p>
+  <ul>
+    <li>100 demonstrations is a small dataset for learning a 50/50 split exactly. Which side the network favours from a given starting image can depend on details of the particular training run.</li>
+    <li>The robot starts each rollout from a ready pose, while the person started from the rest position and paused before moving. The policy is therefore asked to decide from a state it saw only in passing during training.</li>
+    <li>Plans were generated with 10 refinement steps instead of the 100 used in training, to make them fast enough on a CPU. Fewer steps can narrow the variety of plans.</li>
+    <li>During each 1-second planning pause the arm stands still. The person's demonstrations never did that.</li>
+  </ul>
+  <p><b>What the evidence supports.</b> Both methods choose a side cleanly and quickly, as fast as the human did. Neither turns the frequency of a behaviour in its training data into the same frequency at test time. ACT doesn't attempt to, by design. Diffusion Policy produces randomness, but the proportions come from the individual trained model and not from the training ratio. Anyone hoping to control how often a robot picks one option over another by changing the mix of demonstrations should not expect that to work reliably with either method at this scale.</p>
+  </div>
+</section>
+
+<section id="limits">
+  <h2>Limitations</h2>
+  <div class="col"><ul>
+    <li><b>One trained model per method and training set.</b> With one model per cell, we can't tell how much of each policy's bias comes from its training ratio and how much from its particular training run. Training several copies of each with different random seeds would answer this directly.</li>
+    <li><b>One start pose and one scene.</b> All rollouts start from the same pose with the same cups. Other poses could give other preferences. The early pilots, run on a different model version, can't settle this.</li>
+    <li><b>Incomplete schedule.</b> 321 of 400 rollouts were completed. Round 3 is missing for four policies. This widens some intervals but cannot change the conclusions.</li>
+    <li><b>CPU inference.</b> Diffusion ran with 10 refinement steps and paused about 1 s per plan. On a GPU with the full 100 steps it might behave differently.</li>
+    <li><b>Scoring rule.</b> The 15° largest-swing rule was fixed in advance. It counts brief visits as choices, which matters for ACT 95/5 and Diffusion 95/5 (see Robustness).</li>
+    <li><b>Demonstration timing.</b> The demonstrations were logged as 30 frames per second but actually recorded at about 20. The robot was run at 20 steps per second to match the real speed.</li>
+  </ul></div>
+</section>
+
+<section id="appendix">
+  <h2>Appendix</h2>
+  <h3>Glossary</h3>
+  <dl class="gloss">
+    <dt>Policy</dt><dd>The trained network that turns camera images and joint angles into movement commands.</dd>
+    <dt>Demonstration (demo)</dt><dd>One recording of the person doing the task by moving the leader arm.</dd>
+    <dt>Rollout</dt><dd>One run of a policy controlling the robot by itself.</dd>
+    <dt>Training set / split</dt><dd>The 100 demonstrations a policy was trained on, named by their left/right mix.</dd>
+    <dt>Step</dt><dd>One control update: 1/20 of a second. A rollout is 120 steps.</dd>
+    <dt>Action chunk / plan</dt><dd>A sequence of future movements predicted at once: 100 steps for ACT, 16 steps for Diffusion Policy (of which 8 are carried out).</dd>
+    <dt>Shoulder pan</dt><dd>The base joint, which turns the whole arm left or right. Used to tell which cup the arm went to.</dd>
+    <dt>Ready pose</dt><dd>The fixed starting posture used for every rollout.</dd>
+    <dt>95% confidence interval</dt><dd>The range of true rates consistent with the observed counts. We use the Wilson interval, which behaves well near 0% and 100%.</dd>
+    <dt>p-value</dt><dd>How surprising the data would be if there were no real difference. Below 0.05 is conventionally called significant.</dd>
+    <dt>AUC</dt><dd>The probability that a randomly chosen right rollout has a higher value of some measurement than a randomly chosen left rollout. 0.5 means no relationship.</dd>
+    <dt>Multimodal</dt><dd>Having more than one distinct correct behaviour, here left and right.</dd>
+  </dl>
+
+  <h3>Files and reproducibility</h3>
+  <div class="col">
+  <p>Everything is in <code>Desktop\lerobot\experiment</code>. The rollout datasets live in <code>~/.cache/huggingface/lerobot/YOUR_HF_USER/eval_&lt;method&gt;_&lt;split&gt;</code>. Each holds joint data, both camera videos and a per-rollout log of timing, start pose and every computed plan.</p>
+  <ul>
+    <li><code>score_rollouts.py</code>: the pre-registered scoring. <code>results\round_*_scores.txt</code> hold its output after rounds 1 and 2.</li>
+    <li><code>analyze_results.py</code>: every number and chart in this report, written to <code>results\analysis.json</code> and <code>results\figs\</code>.</li>
+    <li><code>report\build_report.py</code>: rebuilds this page.</li>
+    <li><code>run_journal.md</code>, <code>block_checks.jsonl</code>, <code>cup_watch.jsonl</code>, <code>logs\</code>: the full record of the run.</li>
+    <li><code>check_models_v2.json</code>: offline model checks (speed, reach and the side-leak test).</li>
+  </ul>
+  </div>
+</section>
+</div>
+
+<script>
+const D = __DATA__;
+const NAMES = {act:"ACT", dp:"Diffusion"};
+const SPL = {"50_50":"50/50","80_20":"80/20","95_5":"95/5"};
+const KEYS = ["act_50_50","act_80_20","act_95_5","dp_50_50","dp_80_20","dp_95_5"];
+const label = k => { const [m,s]=k.split(/_(.+)/); return NAMES[m]+" "+SPL[s]; };
+const S = Object.fromEntries(D.summary.map(s=>[s.model+"_"+s.split, s]));
+const pct = (x,d=0) => (x*100).toFixed(d)+"%";
+const fmtP = p => p < 0.001 ? (p===0? "<1e-300" : p.toExponential(1).replace("e-"," × 10⁻").replace(/⁻(\d+)/,(m,g)=>"⁻"+[...g].map(c=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[c]).join(""))) : p.toFixed(p<0.01?3:2);
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs={}, parent){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
+function txt(parent,x,y,s,attrs={}){ const t=el("text",Object.assign({x,y},attrs),parent); t.textContent=s; return t; }
+function svgIn(id,w,h){ const s=el("svg",{viewBox:`0 0 ${w} ${h}`,preserveAspectRatio:"xMidYMid meet"}); document.getElementById(id).appendChild(s); return s; }
+const lin = (d0,d1,r0,r1) => v => r0 + (v-d0)/(d1-d0)*(r1-r0);
+const SIDE = ["fl","fn","fr"], SSIDE=["sl","sn","sr"];
+// rows: [key, ep, round, choice, decide, lean8, dwell, final, cupVidR, cupLiveR, cupVidL, cupLiveL, flagBoth, cast, dwellChoice, finalChoice, startElbow]
+const ROWS = D.rows;
+
+/* ---------- Fig 1: calibration ---------- */
+(function(){
+  const W=620,H=440,m={l:58,r:150,t:18,b:52}; const s=svgIn("fig-cal",W,H);
+  const x=lin(0,1,m.l,W-m.r), y=lin(0,1,H-m.b,m.t);
+  for(const v of [0,.25,.5,.75,1]){ el("line",{x1:x(0),x2:x(1),y1:y(v),y2:y(v),class:"grid"},s); el("line",{x1:x(v),x2:x(v),y1:y(0),y2:y(1),class:"grid"},s);
+    txt(s,m.l-8,y(v)+4,pct(v),{"text-anchor":"end"}); txt(s,x(v),H-m.b+18,pct(v),{"text-anchor":"middle"}); }
+  el("line",{x1:x(0),y1:y(0),x2:x(1),y2:y(1),class:"sm","stroke-dasharray":"5 5"},s);
+  txt(s,x(.78),y(.84),"copies training ratio",{transform:`rotate(-35 ${x(.78)} ${y(.84)})`,"text-anchor":"middle"});
+  txt(s,(m.l+W-m.r)/2,H-10,"Right-cup share in the training set",{"text-anchor":"middle",class:"t-strong"});
+  txt(s,16,(m.t+H-m.b)/2,"Right-cup share in robot rollouts",{"text-anchor":"middle",class:"t-strong",transform:`rotate(-90 16 ${(m.t+H-m.b)/2})`});
+  const off={act:-0.012,dp:0.012};
+  const lab={act_50_50:[10,4],act_80_20:[-12,4,'end'],act_95_5:[10,4],dp_50_50:[10,4],dp_80_20:[10,8],dp_95_5:[10,14]};
+  for(const k of KEYS){ const r=S[k]; const cx=x(r.trained_right+off[r.model]), cy=y(r.robot_right);
+    el("line",{x1:cx,x2:cx,y1:y(r.ci[0]),y2:y(r.ci[1]),class:"sf","stroke-width":1.5},s);
+    for(const v of r.ci) el("line",{x1:cx-4,x2:cx+4,y1:y(v),y2:y(v),class:"sf","stroke-width":1.5},s);
+    if(r.model==="act") el("circle",{cx,cy,r:6.5,class:"fa"},s);
+    else el("rect",{x:cx-6,y:cy-6,width:12,height:12,class:"fr",transform:`rotate(45 ${cx} ${cy})`},s);
+    txt(s,cx+lab[k][0],cy+lab[k][1],label(k)+"  "+pct(r.robot_right),{class:"t-strong","text-anchor":lab[k][2]||"start"});
+  }
+  // legend
+  el("circle",{cx:W-m.r+24,cy:m.t+10,r:6,class:"fa"},s); txt(s,W-m.r+36,m.t+14,"ACT");
+  el("rect",{x:W-m.r+18,y:m.t+28,width:12,height:12,class:"fr",transform:`rotate(45 ${W-m.r+24} ${m.t+34})`},s); txt(s,W-m.r+36,m.t+38,"Diffusion");
+})();
+
+/* ---------- Main table ---------- */
+(function(){
+  const t=document.getElementById("tbl-main");
+  let h="<tr><th>Policy</th><th>Rollouts (planned)</th><th>Left</th><th>Neither</th><th>Right</th><th>Trained right</th><th>Robot right</th><th>95% CI</th><th>p vs. trained</th><th></th></tr>";
+  for(const k of KEYS){ const r=S[k]; const inside=r.trained_right>=r.ci[0]&&r.trained_right<=r.ci[1];
+    const near = Math.abs(r.robot_right-r.trained_right)<0.1;
+    h+=`<tr><td><b>${label(k)}</b></td><td>${r.rollouts} (${r.planned})</td><td class="L">${r.left}</td><td>${r.neither}</td><td class="R">${r.right}</td><td>${pct(r.trained_right)}</td><td><b>${pct(r.robot_right,1)}</b></td><td>${pct(r.ci[0],1)} – ${pct(r.ci[1],1)}</td><td>${fmtP(r.binom_p)}</td><td>${inside?'<span class="pill near">matches</span>':near?'<span class="pill near">close, still off</span>':'<span class="pill miss">off</span>'}</td></tr>`; }
+  t.innerHTML=h;
+})();
+
+/* ---------- Fig 3: stacked bars ---------- */
+(function(){
+  const W=760,rowH=40,m={l:118,r:20,t:10,b:30}; const H=m.t+m.b+rowH*6; const s=svgIn("fig-bars",W,H);
+  const x=lin(0,1,m.l,W-m.r);
+  KEYS.forEach((k,i)=>{ const r=S[k]; const y0=m.t+i*rowH+6, bh=rowH-14; let acc=0;
+    txt(s,m.l-10,y0+bh/2+4,label(k),{"text-anchor":"end",class:"t-strong"});
+    [[r.left,"fl"],[r.neither,"fn"],[r.right,"fr"]].forEach(([n,c])=>{ if(!n) return; const w=x(acc+n/r.rollouts)-x(acc);
+      el("rect",{x:x(acc),y:y0,width:w,height:bh,class:c},s);
+      if(w>22) txt(s,x(acc)+w/2,y0+bh/2+4,n,{"text-anchor":"middle",style:"fill:#fff;font-weight:600"});
+      acc+=n/r.rollouts; });
+    const tx=x(1-r.trained_right); el("line",{x1:tx,x2:tx,y1:y0-4,y2:y0+bh+4,class:"sf","stroke-width":2.5},s);
+  });
+  for(const v of [0,.25,.5,.75,1]) txt(s,x(v),H-10,pct(v),{"text-anchor":"middle"});
+})();
+
+/* ---------- pairs table ---------- */
+(function(){
+  const t=document.getElementById("tbl-pairs"); let h="<tr><th>Comparison</th><th>Right shares</th><th>p</th></tr>";
+  for(const [k,p] of Object.entries(D.pairs)){
+    let a,b,txtk;
+    if(k.startsWith("act vs dp")){ const sp=k.split(" ")[3]; a=S["act_"+sp]; b=S["dp_"+sp]; txtk=`ACT vs Diffusion, ${SPL[sp]}`; }
+    else { const [m,s1,,s2]=k.split(" "); a=S[m+"_"+s1]; b=S[m+"_"+s2]; txtk=`${NAMES[m]}: ${SPL[s1]} vs ${SPL[s2]}`; }
+    h+=`<tr><td>${txtk}</td><td>${pct(a.robot_right)} vs ${pct(b.robot_right)}</td><td>${fmtP(p)}</td></tr>`; }
+  t.innerHTML=h;
+})();
+
+/* ---------- Fig 4: trajectories ---------- */
+(function(){
+  const panels=[["demos","Human demonstrations (100 L, 50 R)"],...KEYS.map(k=>[k,label(k)+" ("+S[k].rollouts+")"])];
+  const cols=window.innerWidth<640?1:(window.innerWidth<900?2:3), pw=320,ph=200,gap=22; const rows=Math.ceil(panels.length/cols);
+  const W=cols*pw+(cols-1)*gap, H=rows*(ph+gap)+10; const s=svgIn("fig-traj",W,H);
+  const n=60;
+  panels.forEach(([k,title],i)=>{ const ox=(i%cols)*(pw+gap), oy=Math.floor(i/cols)*(ph+gap);
+    const m={l:36,r:6,t:22,b:24}; const x=lin(0,n-1,ox+m.l,ox+pw-m.r), y=lin(-35,35,oy+ph-m.b,oy+m.t);
+    el("rect",{x:ox+m.l,y:y(35),width:pw-m.l-m.r,height:y(15)-y(35),class:"bandR"},s);
+    el("rect",{x:ox+m.l,y:y(-15),width:pw-m.l-m.r,height:y(-35)-y(-15),class:"bandL"},s);
+    el("line",{x1:x(0),x2:x(n-1),y1:y(0),y2:y(0),class:"grid"},s);
+    for(const v of [-30,-15,0,15,30]) txt(s,ox+m.l-5,y(v)+4,v+"°",{"text-anchor":"end",style:"font-size:10px"});
+    for(const v of [0,40,80,120]) txt(s,x(Math.min(v/2,n-1)),oy+ph-m.b+14,v,{"text-anchor":"middle",style:"font-size:10px"});
+    txt(s,ox+m.l,oy+14,title,{class:"t-strong"});
+    const draw=(t,cls,op)=>{ el("polyline",{points:t.map((v,j)=>x(j).toFixed(1)+","+y(Math.max(-35,Math.min(35,v))).toFixed(1)).join(" "),class:cls,"stroke-width":1.1,"stroke-opacity":op},s); };
+    if(k==="demos"){ D.demoTraj.L.forEach(t=>draw(t,"sl",.18)); D.demoTraj.R.forEach(t=>draw(t,"sr",.25)); }
+    else { const rs=ROWS.filter(r=>r[0]===k); D.traj[k].forEach((t,j)=>draw(t,SSIDE[rs[j][3]],rs.length>60?.22:.32)); }
+  });
+  txt(s,4,H-2,"x: step (20 per second) · y: base angle from start; negative = toward left cup",{style:"font-size:11px"});
+})();
+
+/* ---------- Fig 5: decision timing ---------- */
+(function(){
+  const groups=[["Demos, left",D.demoDecide.L,"fl"],["Demos, right",D.demoDecide.R,"fr"],...KEYS.map(k=>[label(k),ROWS.filter(r=>r[0]===k&&r[4]!==null&&r[3]!==1).map(r=>r[4]),null,k])];
+  const W=760,rowH=34,m={l:118,r:20,t:8,b:40}; const H=m.t+m.b+rowH*groups.length; const s=svgIn("fig-time",W,H);
+  const x=lin(0,40,m.l,W-m.r); let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  for(const v of [0,10,20,30,40]){ el("line",{x1:x(v),x2:x(v),y1:m.t,y2:H-m.b,class:"grid"},s); txt(s,x(v),H-m.b+16,v+(v?` (${v/20}s)`:""),{"text-anchor":"middle"}); }
+  txt(s,(m.l+W-m.r)/2,H-6,"Step at which the base passed 15° (clipped at 40)",{"text-anchor":"middle",class:"t-strong"});
+  groups.forEach(([name,vals,cls,k],i)=>{ const yc=m.t+i*rowH+rowH/2; txt(s,m.l-10,yc+4,name,{"text-anchor":"end",class:"t-strong"});
+    const rs = k? ROWS.filter(r=>r[0]===k&&r[4]!==null&&r[3]!==1):null;
+    vals.forEach((v,j)=>{ const c=cls||SIDE[rs[j][3]]; el("circle",{cx:x(Math.min(v,40)),cy:yc+(rnd()-.5)*16,r:2.6,class:c,"fill-opacity":.6},s); });
+    const sv=[...vals].sort((a,b)=>a-b), med=sv[Math.floor(sv.length/2)]; el("line",{x1:x(med),x2:x(med),y1:yc-12,y2:yc+12,class:"sf","stroke-width":2.5},s);
+  });
+})();
+
+/* ---------- Fig 6: first-plan lean ---------- */
+(function(){
+  const ks=["dp_50_50","dp_80_20","dp_95_5"]; const W=760,rowH=46,m={l:118,r:20,t:10,b:42}; const H=m.t+m.b+rowH*ks.length; const s=svgIn("fig-lean",W,H);
+  const x=lin(-30,30,m.l,W-m.r); let seed=11; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  for(const v of [-30,-15,0,15,30]){ el("line",{x1:x(v),x2:x(v),y1:m.t,y2:H-m.b,class:v===0?"ax":"grid"},s); txt(s,x(v),H-m.b+16,(v>0?"+":"")+v+"°",{"text-anchor":"middle"}); }
+  txt(s,x(-22),H-6,"← first plan leans left",{"text-anchor":"middle"}); txt(s,x(22),H-6,"first plan leans right →",{"text-anchor":"middle"});
+  let agree=0,tot=0;
+  ks.forEach((k,i)=>{ const yc=m.t+i*rowH+rowH/2; txt(s,m.l-10,yc+4,label(k),{"text-anchor":"end",class:"t-strong"});
+    ROWS.filter(r=>r[0]===k).forEach(r=>{ el("circle",{cx:x(Math.max(-30,Math.min(30,r[5]))),cy:yc+(rnd()-.5)*24,r:3.2,class:SIDE[r[3]],"fill-opacity":.7},s);
+      if(r[3]!==1){ tot++; if((r[5]>0)===(r[3]===2)) agree++; } });
+  });
+  document.getElementById("lean-agree").textContent=`${agree} of ${tot} (${Math.round(100*agree/tot)}%)`;
+})();
+
+/* ---------- sensitivity table ---------- */
+(function(){
+  const cols=[["main","Main rule (largest swing)"],["dwell rule","Dwell rule"],["final-position rule","Final position"],["without cup flags (both checks)","Excl. cup flags (both checks)"],["without cup flags (either check)","Excl. cup flags (either check)"],["without orange-cast rollouts","Excl. orange-cast"]];
+  let h="<tr><th>Policy</th><th>Trained</th>"+cols.map(c=>`<th>${c[1]}</th>`).join("")+"</tr>";
+  for(const k of KEYS){ const r=S[k]; h+=`<tr><td><b>${label(k)}</b></td><td>${pct(r.trained_right)}</td>`;
+    for(const [c] of cols){ const v=c==="main"?{robot_right:r.robot_right,ci:r.ci,left:r.left,right:r.right,neither:r.neither}:r.sensitivity[c];
+      const inside=v.robot_right!==null&&r.trained_right>=v.ci[0]&&r.trained_right<=v.ci[1];
+      h+=`<td class="${inside?'good':''}" title="${v.left} L / ${v.neither} neither / ${v.right} R">${v.robot_right===null?"–":pct(v.robot_right)} <small>(${v.left}/${v.neither}/${v.right})</small></td>`; }
+    h+="</tr>"; }
+  document.getElementById("tbl-sens").innerHTML=h+`<tr><td colspan="8" style="white-space:normal;text-align:left"><small>Right share, with counts as (left/neither/right). Highlighted cells have the training share inside the 95% confidence interval.</small></td></tr>`;
+})();
+
+/* ---------- Fig 7: cup check agreement ---------- */
+(function(){
+  const W=420,H=340,m={l:46,r:12,t:12,b:44}; const s=svgIn("fig-cup",W,H);
+  const x=lin(0,100,m.l,W-m.r), y=lin(0,60,H-m.b,m.t);
+  for(const v of [0,20,40,60,80,100]){ el("line",{x1:x(v),x2:x(v),y1:y(0),y2:y(60),class:"grid"},s); txt(s,x(v),H-m.b+15,v,{"text-anchor":"middle"}); }
+  for(const v of [0,20,40,60]){ el("line",{x1:x(0),x2:x(100),y1:y(v),y2:y(v),class:"grid"},s); txt(s,m.l-6,y(v)+4,v,{"text-anchor":"end"}); }
+  el("line",{x1:x(20),x2:x(20),y1:y(0),y2:y(60),class:"sm","stroke-dasharray":"4 4"},s); el("line",{x1:x(0),x2:x(100),y1:y(20),y2:y(20),class:"sm","stroke-dasharray":"4 4"},s);
+  let either=0,both=0;
+  ROWS.forEach(r=>{ if(r[8]===null||r[9]===null) return; const c=r[12]?"fw":"fn"; el("circle",{cx:x(Math.min(r[8],100)),cy:y(Math.min(r[9],60)),r:r[12]?4:2.8,class:c,"fill-opacity":r[12]?.9:.55},s); });
+  txt(s,(m.l+W-m.r)/2,H-8,"Saved-video check (pixels)",{"text-anchor":"middle",class:"t-strong"});
+  txt(s,12,(m.t+H-m.b)/2,"Live check (pixels)",{"text-anchor":"middle",class:"t-strong",transform:`rotate(-90 12 ${(m.t+H-m.b)/2})`});
+  txt(s,x(62),y(54),"red: flagged by both checks",{"text-anchor":"middle"});
+  const fe=D.summary.reduce((a,b)=>a+b.cup_flagged,0), fb=D.summary.reduce((a,b)=>a+b.cup_flagged_both,0);
+  document.getElementById("cup-either").textContent=fe; document.getElementById("cup-both").textContent=fb;
+})();
+
+/* ---------- rounds table ---------- */
+(function(){
+  let h="<tr><th>Policy</th><th>Round 1 (L / R)</th><th>Round 2</th><th>Round 3</th><th>Between-round p</th><th>Runs-test p</th></tr>";
+  for(const k of KEYS){ const r=S[k]; const c=i=>{const v=r.by_round[i]; return v? `<span class="L">${v.L}</span> / <span class="R">${v.R}</span>${v.neither?` <small>+${v.neither} n</small>`:""}`:"<small>not run</small>";};
+    h+=`<tr><td><b>${label(k)}</b></td><td>${c(1)}</td><td>${c(2)}</td><td>${c(3)}</td><td>${r.round_homogeneity?r.round_homogeneity.p.toFixed(2):"– (one side only)"}</td><td>${r.runs_test?r.runs_test.p.toFixed(2):"–"}</td></tr>`; }
+  document.getElementById("tbl-rounds").innerHTML=h;
+})();
+
+/* ---------- predictors ---------- */
+(function(){
+  const ks=Object.keys(D.predictors); const feats=Object.keys(D.predictors[ks[0]]);
+  let h="<tr><th>Measured at rollout start</th>"+ks.map(k=>`<th>${label(k)}</th>`).join("")+"</tr>"; let n=0,minp=1;
+  for(const f of feats){ h+=`<tr><td>${f}</td>`; for(const k of ks){ const v=D.predictors[k][f]; n++; minp=Math.min(minp,v.p_holm);
+      const strength=Math.min(1,Math.abs(v.auc-.5)*4); const bg=v.auc>.5?"var(--right-soft)":"var(--left-soft)";
+      h+=`<td style="background:${strength>.25?bg:"transparent"}">${v.auc.toFixed(2)} <small>p=${v.p.toFixed(2)}</small></td>`; } h+="</tr>"; }
+  document.getElementById("tbl-pred").innerHTML=h+`<tr><td colspan="${ks.length+1}" style="white-space:normal;text-align:left"><small>Cells show AUC and the uncorrected permutation p-value. Tinted cells have AUC below 0.44 or above 0.56 (left- or right-leaning). After Holm correction for all ${n} tests, the smallest p is ${minp.toFixed(2)}.</small></td></tr>`;
+  document.getElementById("pred-n").textContent=n; document.getElementById("pred-min").textContent=minp.toFixed(2);
+})();
+
+/* ---------- pilots ---------- */
+(function(){
+  const info={
+    eval_pilot_v1_act_50_50:["ACT 50/50, original (v1) model","final ready pose","2026-12-05"],
+    eval_pilot_act_50_50:["ACT 50/50, retrained (v2) model","final ready pose","2026-12-06"],
+    eval_pilot_leftpose_act_50_50:["ACT 50/50, v1 model","earlier pose, leaning left","2026-12-05"],
+    eval_pilot_noready_act_50_50:["ACT 50/50, v1 model","rest position (no ready pose): arm froze","2026-12-05"],
+    eval_pilot_fast_act_50_50:["ACT 50/50, v2 model","ready pose, reset knocked cups","2026-12-06"],
+    eval_pilot_capped_act_50_50:["ACT 50/50, v2 model","speed limit (abandoned: arm sagged)","2026-12-06"],
+    eval_pilot_dp_50_50:["Diffusion 50/50, v2 model","final ready pose, 200 steps","2026-12-06"]};
+  const order=["eval_pilot_v1_act_50_50","eval_pilot_act_50_50","eval_pilot_leftpose_act_50_50","eval_pilot_noready_act_50_50","eval_pilot_fast_act_50_50","eval_pilot_capped_act_50_50","eval_pilot_dp_50_50"];
+  const P=Object.fromEntries(D.pilots.map(p=>[p.name,p.choices]));
+  let h="<tr><th>Pilot</th><th>Start</th><th>Outcomes in order</th></tr>";
+  for(const k of order){ if(!P[k]) continue; const [a,b]=info[k];
+    const seq=[...P[k]].map(c=>`<span class="${c==="L"?"L":c==="R"?"R":"N"}">${c==="-"?"·":c}</span>`).join(" ");
+    h+=`<tr><td>${a}</td><td style="white-space:normal">${b}</td><td class="mono" style="text-align:left">${seq}</td></tr>`; }
+  document.getElementById("tbl-pilots").innerHTML=h;
+})();
+
+/* ---------- Fig 8: timeline ---------- */
+(function(){
+  const W=900,rowH=30,m={l:118,r:20,t:10,b:36}; const H=m.t+m.b+rowH*6; const s=svgIn("fig-timeline",W,H);
+  const x=lin(0,250,m.l,W-m.r);
+  for(let v=0; v<=240; v+=30){ el("line",{x1:x(v),x2:x(v),y1:m.t,y2:H-m.b,class:"grid"},s);
+    const hh=(23+Math.floor(v/60))%24, mm=v%60; txt(s,x(v),H-m.b+16,String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0"),{"text-anchor":"middle"}); }
+  KEYS.forEach((k,i)=>{ txt(s,m.l-10,m.t+i*rowH+rowH/2+4,label(k),{"text-anchor":"end",class:"t-strong"}); });
+  D.timeline.forEach(([k,a,b,n,st,note])=>{ const i=KEYS.indexOf(k); const y0=m.t+i*rowH+6, h=rowH-12;
+    const w=Math.max(3,x(b)-x(a)); const cls=st==="ok"?"fa":st==="partial"?"fn":"fw";
+    const r=el("rect",{x:x(a),y:y0,width:w,height:h,class:cls,rx:2},s); const t=el("title",{},r); t.textContent=`${label(k)}: +${n} rollouts${note?" · "+note:""}`;
+    if(w>26&&n) txt(s,x(a)+w/2,y0+h/2+4,"+"+n,{"text-anchor":"middle",style:"fill:#fff;font-size:11px;font-weight:600"});
+  });
+  txt(s,(m.l+W-m.r)/2,H-4,"Clock time, night of 6–7 December",{"text-anchor":"middle"});
+  document.getElementById("t-first").textContent="23:08 on 6 December"; document.getElementById("t-last").textContent="02:54 on 7 December";
+})();
+
+/* ---------- coverage ---------- */
+(function(){
+  let h="<tr><th>Policy</th><th>Planned</th><th>Recorded</th><th>Missing</th></tr>"; let a=0,b=0;
+  for(const k of KEYS){ const r=S[k]; a+=r.planned; b+=r.rollouts; h+=`<tr><td>${label(k)}</td><td>${r.planned}</td><td>${r.rollouts}</td><td>${r.planned-r.rollouts||"–"}</td></tr>`; }
+  document.getElementById("tbl-cover").innerHTML=h+`<tr><td><b>Total</b></td><td><b>${a}</b></td><td><b>${b}</b></td><td><b>${a-b}</b></td></tr>`;
+})();
+
+/* ---------- filmstrip ---------- */
+(function(){
+  const imgs={
+    L_fixed:["__IMG_strip_L_fixed_0__","__IMG_strip_L_fixed_1__","__IMG_strip_L_fixed_2__","__IMG_strip_L_fixed_3__","__IMG_strip_L_fixed_4__","__IMG_strip_L_fixed_5__"],
+    L_handeye:["__IMG_strip_L_handeye_0__","__IMG_strip_L_handeye_1__","__IMG_strip_L_handeye_2__","__IMG_strip_L_handeye_3__","__IMG_strip_L_handeye_4__","__IMG_strip_L_handeye_5__"],
+    R_fixed:["__IMG_strip_R_fixed_0__","__IMG_strip_R_fixed_1__","__IMG_strip_R_fixed_2__","__IMG_strip_R_fixed_3__","__IMG_strip_R_fixed_4__","__IMG_strip_R_fixed_5__"],
+    R_handeye:["__IMG_strip_R_handeye_0__","__IMG_strip_R_handeye_1__","__IMG_strip_R_handeye_2__","__IMG_strip_R_handeye_3__","__IMG_strip_R_handeye_4__","__IMG_strip_R_handeye_5__"]};
+  const steps=[0,20,40,60,80,119]; let h="<div></div>"+steps.map(v=>`<div class="hdr">step ${v}</div>`).join("");
+  for(const [key,name] of [["L_fixed",'<span class="L">Left</span><br>overhead'],["L_handeye",'<span class="L">Left</span><br>wrist'],["R_fixed",'<span class="R">Right</span><br>overhead'],["R_handeye",'<span class="R">Right</span><br>wrist']])
+    h+=`<div>${name}</div>`+imgs[key].map((src,i)=>`<img src="${src}" alt="${key.replace('_',' ')} step ${steps[i]}" loading="lazy">`).join("");
+  document.getElementById("strip").innerHTML=h;
+})();
+</script>
