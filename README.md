@@ -2,6 +2,8 @@
 
 CSCI 2470 final project. Gordon Jin, Tanush Garg, Alexander Kaneko.
 
+**Code:** https://github.com/tetuji486597/diffusion-policy
+
 Two identical cups sit on a table and an SO-101 robot arm reaches for one of them. Either cup is correct. We recorded human demonstrations that go to the left or right cup in known proportions, trained ACT and Diffusion Policy on 50/50, 80/20 and 95/5 (left/right) training sets, and ran each trained policy on the real arm to see whether it reproduces its training ratio. None did.
 
 ## Folder layout
